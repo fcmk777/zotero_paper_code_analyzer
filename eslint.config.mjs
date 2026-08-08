@@ -12,5 +12,17 @@ export default zotero({
         "@typescript-eslint/no-unused-vars": "off",
       },
     },
+    {
+      files: ["chatgpt-mcp/**/*.mjs"],
+      languageOptions: {
+        globals: {
+          Buffer: "readonly",
+          console: "readonly",
+          fetch: "readonly",
+          process: "readonly",
+          URL: "readonly",
+        },
+      },
+    },
   ],
 });
