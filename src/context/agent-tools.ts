@@ -1000,7 +1000,7 @@ function zoteroSourceFromMetadata(
 }
 
 function errorResult(output: string): ToolExecutionResult {
-  return { output, summary: output };
+  return { output, summary: output, isError: true };
 }
 
 // `zotero_append_to_note` — model-driven equivalent of the user's "写入笔记"

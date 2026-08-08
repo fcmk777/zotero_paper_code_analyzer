@@ -663,6 +663,34 @@ export function refreshSidebarPreferences(): void {
   }
 }
 
+// Creates one short-lived tool session for the external ChatGPT MCP bridge.
+// The bridge calls this once per tools/list or tools/call request so the item,
+// Reader, PDF selection, annotation colors, and GitHub token all reflect the
+// live Zotero window instead of a stale sidebar render.
+export function createChatGPTBridgeToolSession(): ZoteroAgentToolSession {
+  const win = Zotero.getMainWindow();
+  const itemID = getSelectedItemID(win);
+  const toolSettings = loadToolSettings(zoteroPrefs());
+  return createZoteroAgentToolSession({
+    source: zoteroContextSource,
+    itemID,
+    policy: contextPolicy,
+    selectionAnnotation: () => getStoredSelectionAnnotation(itemID),
+    annotationColorGuide: toolSettings.annotationColorGuide,
+    githubToken: toolSettings.githubToken,
+    getActiveReader: () => getReaderForCurrentSelection(win, itemID),
+    appendToChildNote: async (content) => {
+      const result = await appendAssistantContentToItemNote(
+        win.document,
+        itemID,
+        content,
+      );
+      refreshVisibleNoteWindow(win.document, result.noteID);
+      return result;
+    },
+  });
+}
+
 function openAddonPreferences(doc: Document): void {
   const paneID = `${addon.data.config.addonRef}-prefs`;
   const zotero = Zotero as unknown as {

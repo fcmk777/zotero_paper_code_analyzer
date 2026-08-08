@@ -59,6 +59,10 @@ describe("createCodeAnalysisTools", () => {
       tools.find((tool) => tool.name === "code_save_analysis")
         ?.requiresApproval,
     ).toBe(true);
+    expect(
+      tools.find((tool) => tool.name === "code_bind_repository")
+        ?.requiresApproval,
+    ).toBe(true);
   });
 
   it("returns structured errors for missing current item and missing args", async () => {

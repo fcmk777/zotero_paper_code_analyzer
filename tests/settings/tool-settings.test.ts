@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PrefsStore } from "../../src/settings/storage";
 import {
   DEFAULT_TOOL_SETTINGS,
+  ensureChatGPTBridgeToken,
   loadToolSettings,
   saveToolSettings,
 } from "../../src/settings/tool-settings";
@@ -29,6 +30,13 @@ describe("tool settings storage", () => {
       mcpServers: [],
       githubToken: "github_pat_test",
       annotationColorGuide: "custom guide",
+      chatgptBridge: {
+        enabled: true,
+        allowPdfAnnotations: true,
+        allowNoteWrites: false,
+        allowAnalysisWrites: true,
+        token: "bridge_token_1234567890",
+      },
       arxivMcp: {
         enabled: true,
         serverLabel: "arxiv-search",
@@ -43,6 +51,13 @@ describe("tool settings storage", () => {
       githubToken: "github_pat_test",
       annotationColorGuide: "custom guide",
       textAnnotationFontSize: DEFAULT_TOOL_SETTINGS.textAnnotationFontSize,
+      chatgptBridge: {
+        enabled: true,
+        allowPdfAnnotations: true,
+        allowNoteWrites: false,
+        allowAnalysisWrites: true,
+        token: "bridge_token_1234567890",
+      },
       arxivMcp: {
         enabled: true,
         serverLabel: "arxiv-search",
@@ -74,6 +89,7 @@ describe("tool settings storage", () => {
       githubToken: "",
       annotationColorGuide: DEFAULT_TOOL_SETTINGS.annotationColorGuide,
       textAnnotationFontSize: DEFAULT_TOOL_SETTINGS.textAnnotationFontSize,
+      chatgptBridge: DEFAULT_TOOL_SETTINGS.chatgptBridge,
       arxivMcp: {
         enabled: true,
         serverLabel: "arxiv-search",
@@ -160,5 +176,119 @@ describe("tool settings storage", () => {
     expect(loadToolSettings(prefs).annotationColorGuide).toBe(
       DEFAULT_TOOL_SETTINGS.annotationColorGuide,
     );
+  });
+
+  it("normalizes granular ChatGPT bridge permissions and token", () => {
+    const prefs = memPrefs();
+    prefs.set(
+      "extensions.zotero-ai-sidebar.toolSettings",
+      JSON.stringify({
+        chatgptBridge: {
+          enabled: true,
+          allowPdfAnnotations: true,
+          allowNoteWrites: false,
+          allowAnalysisWrites: true,
+          token: "  bridge_token_abcdefghijklmnopqrstuvwxyz  ",
+        },
+      }),
+    );
+
+    expect(loadToolSettings(prefs).chatgptBridge).toEqual({
+      enabled: true,
+      allowPdfAnnotations: true,
+      allowNoteWrites: false,
+      allowAnalysisWrites: true,
+      token: "bridge_token_abcdefghijklmnopqrstuvwxyz",
+    });
+
+    prefs.set(
+      "extensions.zotero-ai-sidebar.toolSettings",
+      JSON.stringify({
+        chatgptBridge: {
+          enabled: "yes",
+          allowPdfAnnotations: 1,
+          allowNoteWrites: "yes",
+          allowAnalysisWrites: null,
+          token: "short",
+        },
+      }),
+    );
+    expect(loadToolSettings(prefs).chatgptBridge).toEqual(
+      DEFAULT_TOOL_SETTINGS.chatgptBridge,
+    );
+  });
+
+  it("migrates the legacy all-writes flag without losing existing access", () => {
+    const prefs = memPrefs();
+    prefs.set(
+      "extensions.zotero-ai-sidebar.toolSettings",
+      JSON.stringify({
+        chatgptBridge: {
+          enabled: true,
+          allowWrites: true,
+          token: "bridge_token_abcdefghijklmnopqrstuvwxyz",
+        },
+      }),
+    );
+
+    expect(loadToolSettings(prefs).chatgptBridge).toEqual({
+      enabled: true,
+      allowPdfAnnotations: true,
+      allowNoteWrites: true,
+      allowAnalysisWrites: true,
+      token: "bridge_token_abcdefghijklmnopqrstuvwxyz",
+    });
+  });
+
+  it("lets explicit granular permissions override the legacy flag", () => {
+    const prefs = memPrefs();
+    prefs.set(
+      "extensions.zotero-ai-sidebar.toolSettings",
+      JSON.stringify({
+        chatgptBridge: {
+          enabled: true,
+          allowWrites: true,
+          allowPdfAnnotations: false,
+          allowNoteWrites: true,
+          allowAnalysisWrites: false,
+          token: "bridge_token_abcdefghijklmnopqrstuvwxyz",
+        },
+      }),
+    );
+
+    expect(loadToolSettings(prefs).chatgptBridge).toMatchObject({
+      allowPdfAnnotations: false,
+      allowNoteWrites: true,
+      allowAnalysisWrites: false,
+    });
+  });
+
+  it("initializes the local bridge token once without changing other settings", () => {
+    const prefs = memPrefs();
+    saveToolSettings(prefs, {
+      ...DEFAULT_TOOL_SETTINGS,
+      webSearchMode: "cached",
+      chatgptBridge: {
+        ...DEFAULT_TOOL_SETTINGS.chatgptBridge,
+        enabled: true,
+      },
+    });
+    const generate = vi
+      .fn()
+      .mockReturnValue("bridge_token_abcdefghijklmnopqrstuvwxyz");
+
+    const first = ensureChatGPTBridgeToken(prefs, generate);
+    const second = ensureChatGPTBridgeToken(prefs, generate);
+
+    expect(first.chatgptBridge).toEqual({
+      enabled: true,
+      allowPdfAnnotations: false,
+      allowNoteWrites: false,
+      allowAnalysisWrites: false,
+      token: "bridge_token_abcdefghijklmnopqrstuvwxyz",
+    });
+    expect(second).toEqual(first);
+    expect(second.webSearchMode).toBe("cached");
+    expect(generate).toHaveBeenCalledOnce();
   });
 });

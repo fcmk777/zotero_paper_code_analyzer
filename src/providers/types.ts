@@ -70,6 +70,7 @@ export interface ToolExecutionResult {
   output: string;
   summary?: string;
   context?: MessageContext;
+  isError?: boolean;
 }
 
 export interface AgentTool {

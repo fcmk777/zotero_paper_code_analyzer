@@ -75,6 +75,7 @@ export function createCodeAnalysisTools(
       name: "code_bind_repository",
       description:
         "Bind a GitHub repository URL to the current Zotero item. Use when the user provides a GitHub repo for the current paper. This is a visible write to plugin-local storage.",
+      requiresApproval: true,
       parameters: objectSchema(
         {
           githubUrl: stringSchema(
@@ -748,6 +749,7 @@ function resultFromError(result: {
     output: JSON.stringify({ ok: false, error }, null, 2),
     summary: message,
     context: { planMode: "code_repository", sourceKind: "github" },
+    isError: true,
   };
 }
 

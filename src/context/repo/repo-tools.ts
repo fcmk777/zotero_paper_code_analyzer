@@ -45,6 +45,7 @@ export function createRepoWorkspaceTools(
   return [
     {
       name: "repo_import_github_archive",
+      requiresApproval: true,
       description:
         "Import a public GitHub repository archive into a local Repo Workspace for paper-code analysis. This downloads zipball archive, extracts it locally, scans all text files, builds manifest/module map/symbol skeleton, then binds the successful workspace to the current Zotero item.",
       parameters: objectSchema(
@@ -430,6 +431,7 @@ export function createRepoWorkspaceTools(
       name: "paper_build_context_digest",
       description:
         "Build and save a bounded digest for the current Zotero paper: metadata, abstract, section outline, method/experiment keywords, and annotation summary. Use before aligning paper claims with code.",
+      requiresApproval: true,
       parameters: objectSchema({
         forceRebuild: booleanSchema(
           "If true, rebuild digest even when cached.",
@@ -900,10 +902,13 @@ function jsonResult(value: unknown, summary: string): ToolExecutionResult {
 }
 
 function errorResult(error: RepoToolError): ToolExecutionResult {
-  return jsonResult(
-    error,
-    String(error.message || "Repo Workspace 工具执行失败。"),
-  );
+  return {
+    ...jsonResult(
+      error,
+      String(error.message || "Repo Workspace 工具执行失败。"),
+    ),
+    isError: true,
+  };
 }
 
 async function safeExecute(
