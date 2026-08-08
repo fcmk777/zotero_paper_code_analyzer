@@ -349,7 +349,7 @@ function numberArg(args: Record<string, unknown>, key: string): number | null {
 }
 
 function errorResult(output: string): ToolExecutionResult {
-  return { output, summary: output };
+  return { output, summary: output, isError: true };
 }
 
 function clamp(value: number, min: number, max: number): number {

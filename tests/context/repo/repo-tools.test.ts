@@ -80,6 +80,13 @@ describe("repo workspace tools", () => {
     });
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
 
+    expect(byName.get("repo_import_github_archive")?.requiresApproval).toBe(
+      true,
+    );
+    expect(byName.get("paper_build_context_digest")?.requiresApproval).toBe(
+      true,
+    );
+
     const imported = JSON.parse(
       (
         await byName.get("repo_import_github_archive")!.execute({

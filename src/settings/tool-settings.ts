@@ -20,11 +20,26 @@ export interface McpServerSettings {
   requireApproval: McpApprovalMode;
 }
 
+export interface ChatGPTBridgeSettings {
+  enabled: boolean;
+  allowPdfAnnotations: boolean;
+  allowNoteWrites: boolean;
+  allowAnalysisWrites: boolean;
+  token: string;
+}
+
+type StoredChatGPTBridgeSettings = Partial<ChatGPTBridgeSettings> & {
+  // 0.6.1.6 and earlier used one all-or-nothing write flag. Read it only for
+  // migration; newly saved settings contain the three granular permissions.
+  allowWrites?: unknown;
+};
+
 export interface ToolSettings {
   webSearchMode: WebSearchMode;
   mcpServers: McpServerSettings[];
   githubToken: string;
   annotationColorGuide: string;
+  chatgptBridge: ChatGPTBridgeSettings;
   // Default font size (PDF points) applied when the user clicks "🅣 新增文字"
   // without an explicit override. Matches Zotero Reader's "Add Text / 新增
   // 文字" (T) tool, which clamps text annotations to 8–48; we mirror that
@@ -55,6 +70,13 @@ export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
   mcpServers: [],
   githubToken: "",
   annotationColorGuide: DEFAULT_ANNOTATION_COLOR_GUIDE,
+  chatgptBridge: {
+    enabled: false,
+    allowPdfAnnotations: false,
+    allowNoteWrites: false,
+    allowAnalysisWrites: false,
+    token: "",
+  },
   textAnnotationFontSize: DEFAULT_TEXT_ANNOTATION_FONT_SIZE,
   arxivMcp: {
     enabled: false,
@@ -87,6 +109,27 @@ export function saveToolSettings(
   prefs.set(KEY, JSON.stringify(normalizeToolSettings(settings)));
 }
 
+export function ensureChatGPTBridgeToken(
+  prefs: PrefsStore,
+  createToken: () => string,
+): ToolSettings {
+  const current = loadToolSettings(prefs);
+  if (current.chatgptBridge.token) return current;
+
+  const token = normalizeChatGPTBridgeToken(createToken());
+  if (!token)
+    throw new Error("Failed to generate a valid ChatGPT bridge token.");
+  const next: ToolSettings = {
+    ...current,
+    chatgptBridge: {
+      ...current.chatgptBridge,
+      token,
+    },
+  };
+  saveToolSettings(prefs, next);
+  return next;
+}
+
 export function normalizeToolSettings(value: unknown): ToolSettings {
   const input =
     value && typeof value === "object" ? (value as Partial<ToolSettings>) : {};
@@ -94,6 +137,11 @@ export function normalizeToolSettings(value: unknown): ToolSettings {
     input.arxivMcp && typeof input.arxivMcp === "object"
       ? (input.arxivMcp as Partial<ArxivMcpSettings>)
       : {};
+  const rawChatGPTBridge =
+    input.chatgptBridge && typeof input.chatgptBridge === "object"
+      ? (input.chatgptBridge as StoredChatGPTBridgeSettings)
+      : {};
+  const legacyWrites = rawChatGPTBridge.allowWrites === true;
   return {
     webSearchMode: isWebSearchMode(input.webSearchMode)
       ? input.webSearchMode
@@ -103,6 +151,25 @@ export function normalizeToolSettings(value: unknown): ToolSettings {
     annotationColorGuide: normalizeAnnotationColorGuide(
       input.annotationColorGuide,
     ),
+    chatgptBridge: {
+      enabled: rawChatGPTBridge.enabled === true,
+      allowPdfAnnotations: granularBridgePermission(
+        rawChatGPTBridge,
+        "allowPdfAnnotations",
+        legacyWrites,
+      ),
+      allowNoteWrites: granularBridgePermission(
+        rawChatGPTBridge,
+        "allowNoteWrites",
+        legacyWrites,
+      ),
+      allowAnalysisWrites: granularBridgePermission(
+        rawChatGPTBridge,
+        "allowAnalysisWrites",
+        legacyWrites,
+      ),
+      token: normalizeChatGPTBridgeToken(rawChatGPTBridge.token),
+    },
     textAnnotationFontSize: normalizeTextAnnotationFontSize(
       input.textAnnotationFontSize,
     ),
@@ -118,6 +185,21 @@ export function normalizeToolSettings(value: unknown): ToolSettings {
         rawArxiv.requireApproval === "always" ? "always" : "never",
     },
   };
+}
+
+function granularBridgePermission(
+  settings: StoredChatGPTBridgeSettings,
+  key: "allowPdfAnnotations" | "allowNoteWrites" | "allowAnalysisWrites",
+  legacyValue: boolean,
+): boolean {
+  return Object.prototype.hasOwnProperty.call(settings, key)
+    ? settings[key] === true
+    : legacyValue;
+}
+
+function normalizeChatGPTBridgeToken(value: unknown): string {
+  const token = stringValue(value);
+  return /^[A-Za-z0-9._~-]{20,200}$/.test(token) ? token : "";
 }
 
 function normalizeAnnotationColorGuide(value: unknown): string {
