@@ -355,6 +355,50 @@
         聊天区只做“联网”开关；Cached/Live 和 MCP 在这里配置。内置 arXiv
         论文读取不是 MCP，不需要 Server URL。
       </html:p>
+      <html:div class="zai-subcard">
+        <html:div class="zai-subcard-title"
+          >ChatGPT 网页版（本机桥接）</html:div
+        >
+        <html:p class="zai-pref-help">
+          让 ChatGPT 网页版通过 MCP 读取当前 Zotero 文献。回答由网页版 ChatGPT
+          生成，插件不会调用模型 API。首次启动本机 MCP 服务时，Zotero
+          会弹窗确认配对。
+        </html:p>
+        <html:label class="zai-pref-checkbox-row">
+          <html:input id="zai-chatgpt-bridge-enabled" type="checkbox" />
+          <html:span class="zai-pref-checkbox-label">启用本机桥接</html:span>
+        </html:label>
+        <html:label class="zai-pref-checkbox-row">
+          <html:input id="zai-chatgpt-bridge-allow-writes" type="checkbox" />
+          <html:span class="zai-pref-checkbox-label"
+            >允许 ChatGPT 写入 PDF 标注和 Zotero 笔记</html:span
+          >
+        </html:label>
+        <html:p class="zai-pref-help">
+          写入权限默认关闭。即使 ChatGPT 客户端仍缓存了旧工具列表，Zotero
+          也会在执行时再次拦截写操作。
+        </html:p>
+        <html:div class="zai-pref-grid">
+          <html:label for="zai-chatgpt-bridge-token">本机配对令牌</html:label>
+          <html:input
+            id="zai-chatgpt-bridge-token"
+            type="password"
+            readonly="readonly"
+          />
+        </html:div>
+        <html:div class="zai-pref-actions">
+          <html:button id="zai-chatgpt-bridge-copy-token" type="button"
+            >复制令牌</html:button
+          >
+          <html:button id="zai-chatgpt-bridge-regenerate-token" type="button"
+            >重新生成令牌</html:button
+          >
+          <html:span
+            id="zai-chatgpt-bridge-status"
+            class="zai-pref-status"
+          ></html:span>
+        </html:div>
+      </html:div>
       <html:div class="zai-pref-grid">
         <html:label for="zai-tool-web-search">Web search 模式</html:label>
         <html:select id="zai-tool-web-search">

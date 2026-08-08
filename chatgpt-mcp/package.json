@@ -1,0 +1,19 @@
+{
+  "name": "zotero-ai-sidebar-chatgpt-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local MCP adapter that lets ChatGPT use Zotero AI Sidebar tools without a model API key.",
+  "scripts": {
+    "start": "node src/cli.mjs --transport stdio",
+    "start:http": "node src/cli.mjs --transport http",
+    "test": "node --test",
+    "test:coverage": "node --experimental-test-coverage --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.30.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

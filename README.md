@@ -3,6 +3,8 @@
 > 基于 [`xuhan-rgb/zotero-ai-sidebar`](https://github.com/xuhan-rgb/zotero-ai-sidebar) 架构扩展的 Zotero 7/8 AI Sidebar。  
 > 目标：在 Zotero 阅读论文时，一键导入论文对应的 GitHub 仓库，建立本地工程索引，并生成可写入 Zotero 子笔记、可导入 Obsidian 的中文代码级解读报告。
 
+🌐 **[ChatGPT 网页版 MCP 模式](chatgpt-mcp/README.zh-CN.md)**：不调用模型 API，让网页版 ChatGPT 读取或按明确授权写回 Zotero。
+
 ## 项目定位
 
 传统论文阅读工具通常只能处理论文 PDF；而复现、科研汇报、组会答辩、面试准备真正困难的部分往往是“论文贡献到底在代码里怎么实现”。本项目把 Zotero 论文上下文和 GitHub 工程源码放进同一个 AI 工具循环中，让模型先理解论文，再理解仓库结构，最后基于真实文件路径和真实行号生成报告。
@@ -40,6 +42,7 @@
 - 论文上下文 digest、论文段落搜索和章节读取。
 - 一键生成代码讲解并写入 Zotero 子笔记。
 - 面向 Obsidian 的 Markdown 笔记输出模式。
+- 本机 MCP 桥接，可由 ChatGPT 网页版调用 Zotero/PDF/代码分析工具。
 
 ## 功能亮点
 

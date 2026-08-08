@@ -1,6 +1,7 @@
 import { initLocale } from "./utils/locale";
 import { createZToolkit } from "./utils/ztoolkit";
 import {
+  createChatGPTBridgeToolSession,
   refreshSidebarPreferences,
   registerSidebar,
   registerSidebarForWindow,
@@ -13,6 +14,11 @@ import {
 } from "./modules/preferences";
 import { getProvider } from "./providers/factory";
 import type { Message } from "./providers/types";
+import {
+  registerChatGPTMcpBridgeEndpoint,
+  unregisterChatGPTMcpBridgeEndpoint,
+  type ChatGPTBridgeClient,
+} from "./runtime/chatgpt-mcp-bridge";
 import {
   DEFAULT_QUICK_PROMPT_SETTINGS,
   loadQuickPromptSettings,
@@ -29,6 +35,7 @@ import {
 } from "./settings/storage";
 import {
   DEFAULT_TOOL_SETTINGS,
+  ensureChatGPTBridgeToken,
   loadToolSettings,
   normalizeToolSettings,
   saveToolSettings,
@@ -105,7 +112,35 @@ async function onStartup() {
   registerSidebar();
   await registerPreferences();
 
+  ensureChatGPTBridgeToken(zoteroPrefs(), generateChatGPTBridgeToken);
+  registerChatGPTMcpBridgeEndpoint({
+    getSettings: () => loadToolSettings(zoteroPrefs()).chatgptBridge,
+    confirmPairing: confirmChatGPTBridgePairing,
+    createToolSession: createChatGPTBridgeToolSession,
+  });
+
   addon.data.initialized = true;
+}
+
+function generateChatGPTBridgeToken(): string {
+  return `zai_${Zotero.Utilities.randomString(48)}`;
+}
+
+async function confirmChatGPTBridgePairing(
+  client: ChatGPTBridgeClient,
+): Promise<boolean> {
+  const settings = loadToolSettings(zoteroPrefs()).chatgptBridge;
+  const version = client.version ? ` ${client.version}` : "";
+  const permission = settings.allowWrites
+    ? "当前已允许写入 Zotero 标注和笔记。"
+    : "当前仅允许读取文献；写入工具保持关闭。";
+  return Zotero.getMainWindow().confirm(
+    [
+      `本机程序 ${client.name}${version} 请求连接 Zotero AI Sidebar。`,
+      permission,
+      "是否允许本次配对？",
+    ].join("\n\n"),
+  );
 }
 
 async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
@@ -126,6 +161,7 @@ async function onMainWindowUnload(win: Window): Promise<void> {
 }
 
 function onShutdown(): void {
+  unregisterChatGPTMcpBridgeEndpoint();
   unregisterPreferences();
   ztoolkit.unregisterAll();
   unregisterSidebar();
@@ -263,6 +299,43 @@ function setupPreferencesPane(win: Window): void {
       );
     },
   );
+  byID<HTMLButtonElement>(
+    doc,
+    "zai-chatgpt-bridge-copy-token",
+  )?.addEventListener("click", () => {
+    const token = loadToolSettings(zoteroPrefs()).chatgptBridge.token;
+    void writeTextToClipboard(doc, token).then(() => {
+      setStatus(
+        doc,
+        "zai-chatgpt-bridge-status",
+        "本机配对令牌已复制。请勿发送给不可信程序。",
+      );
+    });
+  });
+  byID<HTMLButtonElement>(
+    doc,
+    "zai-chatgpt-bridge-regenerate-token",
+  )?.addEventListener("click", () => {
+    const accepted =
+      doc.defaultView?.confirm(
+        "重新生成令牌会让正在运行的 MCP 服务断开，需要重新启动并在 Zotero 中配对。继续吗？",
+      ) ?? false;
+    if (!accepted) return;
+    const settings = readToolSettingsControls(doc);
+    saveToolSettings(zoteroPrefs(), {
+      ...settings,
+      chatgptBridge: {
+        ...settings.chatgptBridge,
+        token: generateChatGPTBridgeToken(),
+      },
+    });
+    renderToolSettings(doc);
+    setStatus(
+      doc,
+      "zai-chatgpt-bridge-status",
+      "已生成新令牌；请重新启动 MCP 服务完成配对。",
+    );
+  });
   byID<HTMLButtonElement>(doc, "zai-color-save")?.addEventListener(
     "click",
     () => {
@@ -2073,6 +2146,18 @@ function customPromptLabels(settings: QuickPromptSettings): string {
 
 function renderToolSettings(doc: Document): void {
   const settings = loadToolSettings(zoteroPrefs());
+  const bridgeEnabled = byID<HTMLInputElement>(
+    doc,
+    "zai-chatgpt-bridge-enabled",
+  );
+  if (bridgeEnabled) bridgeEnabled.checked = settings.chatgptBridge.enabled;
+  const bridgeWrites = byID<HTMLInputElement>(
+    doc,
+    "zai-chatgpt-bridge-allow-writes",
+  );
+  if (bridgeWrites) bridgeWrites.checked = settings.chatgptBridge.allowWrites;
+  const bridgeToken = byID<HTMLInputElement>(doc, "zai-chatgpt-bridge-token");
+  if (bridgeToken) bridgeToken.value = settings.chatgptBridge.token;
   const webSearch = byID<HTMLSelectElement>(doc, "zai-tool-web-search");
   if (webSearch) webSearch.value = settings.webSearchMode;
   const githubToken = byID<HTMLInputElement>(doc, "zai-tool-github-token");
@@ -2159,6 +2244,17 @@ function readToolSettingsControls(doc: Document): ToolSettings {
   }
   return {
     ...existing,
+    chatgptBridge: {
+      enabled:
+        byID<HTMLInputElement>(doc, "zai-chatgpt-bridge-enabled")?.checked ??
+        existing.chatgptBridge.enabled,
+      allowWrites:
+        byID<HTMLInputElement>(doc, "zai-chatgpt-bridge-allow-writes")
+          ?.checked ?? existing.chatgptBridge.allowWrites,
+      token:
+        byID<HTMLInputElement>(doc, "zai-chatgpt-bridge-token")?.value.trim() ??
+        existing.chatgptBridge.token,
+    },
     webSearchMode: webSearchModeValue(webSearch?.value ?? "disabled"),
     githubToken:
       byID<HTMLInputElement>(doc, "zai-tool-github-token")?.value.trim() ??
